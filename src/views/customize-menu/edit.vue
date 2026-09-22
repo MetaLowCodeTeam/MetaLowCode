@@ -9,14 +9,14 @@
         :autoFullScreen="paramDialogConf?.autoFullScreen ?? styleConf?.actionConf?.autoFullScreen"
         append-to-body
         bodyNoPadding
-        :showClose="!loading"
+        :showClose="!loading && !isSaving"
         :scrollbarHeight="customDialogConfig.height || styleConf?.newDialogConfig?.editHeight || ''"
         :scrollbarMaxHeight="customDialogConfig.maxHeight || styleConf?.newDialogConfig?.editMaxHeight || '500px'"
         :scrollbarMinHeight="customDialogConfig.minHeight || styleConf?.newDialogConfig?.editMinHeight"
     >
         <div
             class="main fullScreen-man"
-            v-loading="loading"
+            v-loading="loading || isSaving"
             element-loading-custom-class="edit-loading"
             element-loading-text="加载中..."
         >
@@ -34,7 +34,7 @@
             <slot name="beforeCancelBtn"></slot>
             <el-button
                 @click="cancel"
-                :loading="loading"
+                :loading="loading || isSaving"
                 v-if="editParamConf.showCancelBtn && showFooterButtonConfig.showCancelBtn"
             >
                 取消
@@ -44,7 +44,7 @@
                 type="primary"
                 @click="confirm"
                 v-if="editParamConf.showConfirmBtn && showFooterButtonConfig.showConfirmBtn && (row.detailId ? checkModifiableEntity(row.detailId,row.approvalStatus?.value) : true)"
-                :loading="loading"
+                :loading="loading || isSaving"
                 icon="Select"
             >
                 保存
@@ -54,7 +54,7 @@
                 type="primary"
                 @click="confirmRefresh"
                 v-if="editParamConf.showConfirmRefreshBtn && showFooterButtonConfig.showConfirmRefreshBtn && (row.detailId ? checkModifiableEntity(row.detailId,row.approvalStatus?.value) : true)"
-                :loading="loading"
+                :loading="loading || isSaving"
                 plain
                 icon="Refresh"
             >
@@ -65,7 +65,7 @@
                 type="primary"
                 @click="confirmSaveAndSubmit"
                 v-if="editParamConf.showConfirmAndSubmitBtn && showFooterButtonConfig.showConfirmAndSubmitBtn && isShowSaveAndSubmit && row.approvalStatus.value != 1 && row.approvalStatus.value != 3"
-                :loading="loading"
+                :loading="loading || isSaving"
                 plain
                 icon="Stamp"
             >
@@ -82,7 +82,7 @@
                     @click.stop="customButtonClick(item, row)"
                     :type="item.type"
                     :plain="item.key == 'saveRefresh' || item.key == 'saveSubmit'"
-                    :disabled="item.disabled"
+                    :disabled="item.disabled || isSaving"
                     v-else-if="!item.hidden && !item.footerConfigHidden && !item.dsvHidden && (item.key != 'saveSubmit' || (item.key == 'saveSubmit' && editParamConf.showConfirmAndSubmitBtn && isShowSaveAndSubmit && row.approvalStatus.value != 1 && row.approvalStatus.value != 3))"
                 >
                     <el-icon
@@ -508,6 +508,7 @@ let globalDsv = ref(globalDsvDefaultData());
 
 let optionData = ref({});
 let loading = ref(false);
+let isSaving = ref(false);
 let isShow = ref(false);
 // 是否引用组件调用保存
 let isReferenceComp = ref(false);
@@ -689,7 +690,7 @@ const initFormLayout = async () => {
             // 是编辑
             if (row.detailId) {
                 // 根据数据渲染出页面填入的值，填过
-                nextTick(async () => {
+                await nextTick();
 					globalDsv.value.formStatus = 'edit';
 					globalDsv.value.formEntityId = row.detailId;
 					globalDsv.value.dataRecordId = row.detailId;
@@ -715,13 +716,13 @@ const initFormLayout = async () => {
                         }
                         row.approvalStatus = formData.data.approvalStatus || {};
                         globalDsv.value.recordData = formData.data;
-                        nextTick(() => {
+                        await nextTick();
                             let setFormData = formatFormVirtualField(formData.data);
                             if(row.defaultFormData) {
                                 setFormData = Object.assign(setFormData, row.defaultFormData);
                             }
 							vFormRef.value?.setFormData(setFormData);
-                            nextTick(() => {
+                            await nextTick();
                                 vFormRef.value?.reloadOptionData();
                                 // 非必填字段
                                 if(props.notRequiredFields && props.notRequiredFields.length > 0){
@@ -732,22 +733,20 @@ const initFormLayout = async () => {
                                     row.isRead
                                 ) {
                                     vFormRef.value?.disableForm();
+                                    loading.value = false;
                                     return;
                                 }
                                 if(row.refEntityBindingField && !row.detailEntityFlag){
                                     vFormRef.value?.disableWidgets([row.refEntityBindingField]);
                                 }
                                
-                                getFieldListOfEntityApi("updatable");
-                            })
-                        });
+                                await getFieldListOfEntityApi("updatable");
                     }
                     loading.value = false;
-                });
-            }
+                }
             // 是新建
             else {
-                nextTick(async () => {
+                await nextTick();
                     row.dialogTitle =
                         "新建：" + queryEntityLabelByName(row.entityName);
 					globalDsv.value.formStatus = 'new';
@@ -772,7 +771,7 @@ const initFormLayout = async () => {
                             name: row.fieldNameLabel,
                         }
                     }
-					nextTick(() => {
+						await nextTick();
                         if(globalDsv.value.backfillFormData) {
                             param = Object.assign(param, globalDsv.value.backfillFormData);
                         }
@@ -780,10 +779,10 @@ const initFormLayout = async () => {
                             param = Object.assign(param, row.defaultFormData);
                         }
                         let setFormData = formatFormVirtualField(param);
-						vFormRef.value?.setFormData(setFormData);
-						nextTick(() => {
-							if (row.fieldName && !props.unDisableWidgets.includes(row.fieldName)) {
-								vFormRef.value?.disableWidgets([row.fieldName]);
+							vFormRef.value?.setFormData(setFormData);
+							await nextTick();
+								if (row.fieldName && !props.unDisableWidgets.includes(row.fieldName)) {
+									vFormRef.value?.disableWidgets([row.fieldName]);
 							}
                             if(isReferenceComp.value && !row.detailEntityFlag){
                                 vFormRef.value?.disableWidgets([row.refEntityBindingField]);
@@ -792,14 +791,12 @@ const initFormLayout = async () => {
                             if(props.notRequiredFields && props.notRequiredFields.length > 0){
                                 vFormRef.value?.setWidgetsRequired(props.notRequiredFields, false);
                             }
-							vFormRef.value?.reloadOptionData();
-							// 获取字段是否禁用
-							getFieldListOfEntityApi("creatable");
+								vFormRef.value?.reloadOptionData();
+								// 获取字段是否禁用
+								await getFieldListOfEntityApi("creatable");
                             loading.value = false;
-						});
-					});　
-                });
-            }
+
+                }
         }else {
             loading.value = false;
         }
@@ -861,9 +858,9 @@ const confirm = async (target, resetFormData = {}, callback) => {
         return;
     }
     // 并发互斥：正在保存时直接返回
-    if (loading.value) return;
-    
-    loading.value = true;
+    if (loading.value || isSaving.value) return;
+
+    isSaving.value = true;
 
     try {
         // 收集子表字段名称，后续剔除
@@ -941,7 +938,7 @@ const confirm = async (target, resetFormData = {}, callback) => {
                 if (!row.detailId) {
                     row.detailId = resData[getEntityIdFieldName(row)];
                     row.nameFieldName = getEntityNameFieldName(row);
-                    initFormLayout();
+                    await initFormLayout();
                 }
                 if (target == 'submit') {
                     await loadMyLayoutConfig();
@@ -955,8 +952,8 @@ const confirm = async (target, resetFormData = {}, callback) => {
             ElMessage.error("表单校验失败，请修改后重新提交");
         }
     } finally {
-        // 确保任何分支都复位 loading
-        loading.value = false;
+        // 保存锁独立于表单初始化 loading，避免异步初始化提前释放保存互斥。
+        isSaving.value = false;
     }
 };
 
