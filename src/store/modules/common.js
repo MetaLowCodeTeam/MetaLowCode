@@ -20,7 +20,7 @@ const useCommonStore = defineStore('commonStore', () => {
 
     // 系统配置
     let publicSetting = ref({
-        webVer: "2.0.95 20260922"
+        webVer: "2.0.96 20261019"
     });
 
     // 添加登录状态管理

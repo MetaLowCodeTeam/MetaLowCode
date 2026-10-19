@@ -934,10 +934,12 @@ const confirm = async (target, resetFormData = {}, callback) => {
             if (target != 'notCloseDialog' && target != 'submit') {
                 cancel();
             } else {
-                // 如果是新建，重新初始化表单
-                if (!row.detailId) {
-                    row.detailId = resData[getEntityIdFieldName(row)];
-                    row.nameFieldName = getEntityNameFieldName(row);
+                // 保存并刷新时重新从服务端加载记录；新建记录先补充保存后返回的 ID。
+                if (target == 'notCloseDialog' || !row.detailId) {
+                    if (!row.detailId) {
+                        row.detailId = resData[getEntityIdFieldName(row)];
+                        row.nameFieldName = getEntityNameFieldName(row);
+                    }
                     await initFormLayout();
                 }
                 if (target == 'submit') {
