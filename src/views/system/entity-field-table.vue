@@ -213,7 +213,7 @@
 				<div class="name-field-hint">
                     <i class="el-icon-bell"></i>
                     <span v-if="fieldDialogFlagType == 1">提示：只有文本(Text)类型字段可设置为名称字段。</span>
-                    <span v-else>提示：只有数值({{ allowOrderField.join('、') }})类型字段可设置为排序字段。</span>
+                    <span v-else>提示：只有{{ allowOrderField.join('、') }}类型字段可设置为排序字段。</span>
 				</div>
                 <div v-if="fieldDialogFlagType == 2">
                     <el-form label-position="left" :label-width="'100px'" size="small">
