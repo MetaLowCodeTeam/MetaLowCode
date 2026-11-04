@@ -2,7 +2,7 @@
     <mlSingleList
         title="变更历史"
         mainEntity="RevisionHistory"
-        fieldsList="entityId,entityCode,revisionContent,revisionBy,revisionOn,revisionType,revisionHistoryId"
+        fieldsList="entityId,entityCode,revisionBy,revisionOn,revisionType,revisionHistoryId"
         :sortFields="sortFields"
         fieldName="entityCode"
         :tableColumn="tableColumn"
