@@ -62,10 +62,13 @@ const initTabs = async () => {
         // console.log(config,'config')
         // 2025-06-03 新加的动态显示事件
         let sourceConfigColumn;
+        // 动态事件处理前的原始页签配置，用于对齐页签过滤条件的下标
+        let originConfigColumn;
         // console.log(sourceConfigColumn,'sourceConfigColumn')
         if(config.showEventCode) {
             let { showEventCode, column } = config;
             let newColumn = JSON.parse(JSON.stringify(column));
+            originConfigColumn = newColumn;
             try {
                 let tabShowEventCode = new Function('column', 'exposed', showEventCode)(
                     newColumn,
@@ -79,7 +82,7 @@ const initTabs = async () => {
                 if (tabShowEventCode instanceof Promise) {
                     tabShowEventCode = await tabShowEventCode; // 等待异步结果
                 }
-                if(tabShowEventCode && typeof tabShowEventCode === 'object') {
+                if(Array.isArray(tabShowEventCode)) {
                     sourceConfigColumn = tabShowEventCode;
                 }else {
                     sourceConfigColumn = newColumn;  
@@ -89,8 +92,17 @@ const initTabs = async () => {
                 sourceConfigColumn = newColumn;
             }
         }else {
-            sourceConfigColumn = config;
+            // 无动态事件时正常是数组，兼容极端情况下存成 { column: [] } 的历史数据
+            sourceConfigColumn = Array.isArray(config) ? config : (config?.column || []);
+            originConfigColumn = sourceConfigColumn;
         }
+        // 原始配置 guid -> 下标，动态事件返回子集后仍能对齐过滤结果
+        const originIndexMap = new Map();
+        (originConfigColumn || []).forEach((el, inx) => {
+            if (el && el.guid) {
+                originIndexMap.set(el.guid, inx);
+            }
+        });
         tabs.value = [
             {
                 entityLabel: props.defaultFirstTabLabel || "详情",
@@ -99,7 +111,8 @@ const initTabs = async () => {
             },
         ];
         sourceConfigColumn.forEach((el,inx) => {
-            if(myCheckTabsFilter.value[inx] && !el.isCustomComponent){
+            const filterIndex = el && el.guid && originIndexMap.has(el.guid) ? originIndexMap.get(el.guid) : inx;
+            if(myCheckTabsFilter.value[filterIndex] && !el.isCustomComponent){
                 tabs.value.push(el);
             }
             if(el.isCustomComponent && el.pcShow){
