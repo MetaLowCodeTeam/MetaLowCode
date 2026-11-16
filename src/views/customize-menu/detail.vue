@@ -601,6 +601,10 @@ const tabChange = (tab) => {
     if(config){
         config = JSON.parse(config);
     }
+    // 兼容"页签动态显示事件"结构：{ showEventCode, column: [] }；无配置时兜底空数组
+    if(!Array.isArray(config)) {
+        config = config?.column || [];
+    }
     let tabConfig = config.find(item => item.guid === tab.props.name);
     if(tabConfig?.isCustomComponent && tabConfig?.pcShow){
         let entityName = "detail_custom_component";
@@ -858,7 +862,9 @@ const getLayoutList = async (seq) => {
         detailDialog.tab = res.data.TAB ? { ...res.data.TAB } : {};
         if(detailDialog.tab?.config) {
             let config = JSON.parse(detailDialog.tab.config);
-            config.forEach(el => {
+            // 兼容"页签动态显示事件"结构：{ showEventCode, column: [] }；旧结构直接是数组
+            let configColumns = Array.isArray(config) ? config : (config?.column || []);
+            configColumns.forEach(el => {
                 if(!el.guid) {
                     el.guid = getGuid();
                 }
